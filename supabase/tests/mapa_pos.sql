@@ -122,12 +122,15 @@ select public.substituir_lote_pos(
   (now() at time zone 'America/Sao_Paulo')::date - 2,
   '33333333-3333-3333-3333-333333333333');
 
+-- desde a 0030 o lote de anteontem entra AO LADO do de hoje ('Outra', acima)
 select testes.ok(
-  jsonb_array_length(public.estado_publico() -> 'pos') = 1,
+  exists (select 1 from jsonb_array_elements(public.estado_publico() -> 'pos') e
+           where e ->> 'disciplina' = 'De anteontem'),
   'lote com data velha aparece no estado público');
 select testes.ok(
-  (public.estado_publico() -> 'pos' -> 0 ->> 'data_fonte')::date
-    = (now() at time zone 'America/Sao_Paulo')::date - 2,
+  exists (select 1 from jsonb_array_elements(public.estado_publico() -> 'pos') e
+           where e ->> 'disciplina' = 'De anteontem'
+             and (e ->> 'data_fonte')::date = (now() at time zone 'America/Sao_Paulo')::date - 2),
   'e leva a data da planilha, para a tela dizer de que dia ela é');
 
 select public.substituir_lote_pos(

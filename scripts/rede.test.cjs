@@ -29,8 +29,8 @@ function ambiente(fetch) {
   vm.runInContext(`const window = {supabase}; const SUPABASE_URL = 'https://example.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_teste';` + trecho('const sb =', '// ── Slots'), ctx)
   vm.runInContext(trecho('async function comTeto', '// Botão que faz rede'), ctx)
-  vm.runInContext(`let mapaHoje = [], mapaCarregado = false, salas = [], posHoje = [], cfg = {}, totalAlunos = null, perfil = null;`
-    + trecho('let seqAgora =', '// Polling que enxerga'), ctx)
+  vm.runInContext(`let mapaHoje = [], mapaCarregado = false, salas = [], cfg = {}, totalAlunos = null, perfil = null, modo = 'grad';`
+    + trecho('let posSemana =', '// ── Rede') + trecho('let seqAgora =', '// Polling que enxerga'), ctx)
   vm.runInContext(trecho('function cancelarBusca', 'for (const tela of Object.values(BUSCAS))'), ctx)
   return {ctx, eventos, run: (s) => vm.runInContext(s, ctx)}
 }
