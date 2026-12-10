@@ -20,7 +20,7 @@
 
 import { segredoConfere } from '../_shared/cron.ts'
 import { partesDaSala, carregarRepertorio, type Repertorio } from '../_shared/repertorio.ts'
-import { anotarCanonicas, parsear } from './logica.ts'
+import { anotarCanonicas, linhasComCaraDeAula, parsear, LINHAS_DE_PLANILHA_CHEIA } from './logica.ts'
 import { avisar, servir } from '../_shared/sentry.ts'
 import { hojeBRT } from '../_shared/slots.ts'
 import { buscar } from '../_shared/retentar.ts'
@@ -177,21 +177,43 @@ servir('captura', async (req) => {
   const texto = corpo.csv ?? await (async () => {
     // sem teto, Google pendurado empilhava execuções nas viradas (disparo de 2
     // em 2 minutos) até o runtime matar; a captura da pós já tinha
-    const r = await fetch(EXPORT_URL, {
+    const baixar = () => fetch(EXPORT_URL, {
       headers: { 'User-Agent': 'ibsala-captura/2.0' },
       signal: AbortSignal.timeout(TETO_MS),
     })
+    let r = await baixar()
+    // 5xx do Google é soluço do lado de lá (IBSALA-1Q, um 502 isolado em 03/12):
+    // tenta mais uma vez, e se insistir a próxima rodada do cron, 20 minutos
+    // depois, cobre. Não é defeito nosso, então sai como warning, não error
+    if (r.status >= 500) {
+      await new Promise((ok) => setTimeout(ok, 2000))
+      r = await baixar()
+      if (r.status >= 500) {
+        avisar(`captura: planilha respondeu ${r.status}`, 'warning', { status: r.status })
+        return null
+      }
+    }
     if (!r.ok) throw new Error(`planilha: ${r.status}`)
     return r.text()
   })()
+  if (texto === null) return Response.json({ linhas: 0, motivo: 'planilha fora do ar' })
 
   const linhas = parsear(texto)
   if (!linhas.length) {
     // estado legítimo em férias e fim de semana: a planilha da fonte fica vazia.
     // Em dia útil, com captura boa nos últimos dias, é o parser que parou de
     // reconhecer a planilha, e o único sinal era a pill de frescor parada
-    if (!corpo.dry && await vazioSuspeito()) {
-      avisar('captura: planilha sem aula em dia letivo', 'warning', { bytes: texto.length })
+    // planilha zerada de verdade (só título e cabeçalho) não é defeito, nem em
+    // dia útil: é fim de semestre ou recesso, e a tela já diz que não há mapa
+    const comAula = linhasComCaraDeAula(texto)
+    if (!corpo.dry && comAula > LINHAS_DE_PLANILHA_CHEIA && await vazioSuspeito()) {
+      avisar('captura: planilha sem aula em dia letivo', 'warning',
+        { bytes: texto.length, linhas_com_aula: comAula })
+    } else if (!corpo.dry && comAula === 0) {
+      // zerada de verdade: a marca de frescor diz isso, e o app troca "o mapa
+      // ainda não chegou" (falso, e com warning no Sentry a cada visita) por
+      // "a planilha está sem aula hoje"
+      await marcarFrescor({ em: new Date().toISOString(), linhas: 0, motivo: 'planilha vazia' })
     }
     return Response.json({ linhas: 0, motivo: 'planilha vazia' })
   }

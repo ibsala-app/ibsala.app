@@ -206,6 +206,95 @@
     --shadow-md: 0 4px 16px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.35);
 }
 
+/* ── Modo pós ─────────────────────────────────────────────────────────────────
+   O switch Graduação/Pós do rodapé troca a identidade inteira: o azul e o ouro
+   da graduação viram o vermelho da pós (o mesmo da etiqueta PÓS). Só tokens
+   mudam aqui; nenhum componente sabe em que modo está. O scripts/contraste.py
+   lê estes três blocos e cobra os mesmos pares das paletas da graduação. */
+:root[data-modo="pos"] {
+  --blue: #8c1d18;
+  --blue-2: #b3261e;
+  --gold: #b3261e;
+  --gold-dim: #8c1d18;
+  --gold-soft: #fff4f3;
+  --gold-texto: #a0221b;
+  --sobre-ouro: #ffffff;
+  --sobre-azul: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-modo="pos"]:not([data-tema="claro"]) {
+    --blue: #ff8a7a;
+    --blue-2: #ff8a7a;
+    --gold: #ff8a7a;
+    --gold-dim: #e06b5c;
+    --gold-soft: #3a1512;
+    --gold-texto: #ff8a7a;
+    --sobre-ouro: #2b0d0a;
+    --sobre-azul: #2b0d0a;
+  }
+}
+
+:root[data-modo="pos"][data-tema="escuro"] {
+    --blue: #ff8a7a;
+    --blue-2: #ff8a7a;
+    --gold: #ff8a7a;
+    --gold-dim: #e06b5c;
+    --gold-soft: #3a1512;
+    --gold-texto: #ff8a7a;
+    --sobre-ouro: #2b0d0a;
+    --sobre-azul: #2b0d0a;
+}
+
+/* o que é só de um modo: a graduação some no modo pós e vice-versa */
+:root[data-modo="pos"] .so-grad { display: none !important; }
+:root:not([data-modo="pos"]) .so-pos { display: none !important; }
+
+/* switch do rodapé: dois rótulos e um trilho, o lado ativo em negrito */
+.modo-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.modo-switch .trilho {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--blue-2);
+  flex: none;
+}
+.modo-switch .trilho::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform .18s ease;
+}
+.modo-switch[aria-checked="true"] .trilho::after { transform: translateX(18px); }
+.modo-switch[aria-checked="false"] .rot-grad,
+.modo-switch[aria-checked="true"] .rot-pos { color: var(--text); font-weight: 700; }
+.modo-switch:focus-visible { outline: 3px solid var(--blue-2); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .modo-switch .trilho::after { transition: none; } }
+
+/* semana da pós: um grupo por dia da planilha, o mais recente em cima */
+.pos-dia { margin: 18px 0 6px; font-size: 15px; font-weight: 700; color: var(--pos-texto); }
+.pos-dia .pill { margin-left: 8px; font-weight: 600; }
+
 * { box-sizing: border-box; margin: 0; }
 
 /* qualquer `display` de autor vence o `display:none` que o atributo hidden

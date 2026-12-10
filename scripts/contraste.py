@@ -68,6 +68,8 @@ PARES = [
     ('cartão pós .disc', 'text', 'pos-suave', 4.5),
     ('cartão pós .meta', 'text-muted', 'pos-suave', 4.5),
     ('cartão pós .curso', 'pos-texto', 'pos-suave', 4.5),
+    ('dia da semana da pós', 'pos-texto', 'bg', 4.5),
+    ('switch do rodapé', 'text', 'surface', 4.5),
 ]
 
 
@@ -101,7 +103,27 @@ def ler_paletas(caminho):
 
     escuro = dict(claro)
     escuro.update(t_sistema)
-    return {'claro': claro, 'escuro': escuro}
+
+    # Modo pós (switch do rodapé): mesmos três blocos, com o vermelho por cima.
+    # Os pares são os mesmos, porque os componentes são os mesmos.
+    pos_base = re.search(r'^:root\[data-modo="pos"\]\s*\{(.*?)\n\}', css, re.S | re.M)
+    pos_sistema = re.search(
+        r':root\[data-modo="pos"\]:not\(\[data-tema="claro"\]\)\s*\{(.*?)\n  \}', css, re.S)
+    pos_manual = re.search(
+        r':root\[data-modo="pos"\]\[data-tema="escuro"\]\s*\{(.*?)\n\}', css, re.S)
+    if not (pos_base and pos_sistema and pos_manual):
+        raise SystemExit('nao achei as tres paletas do modo pos')
+    tp_sistema = dict(re.findall(TOKEN, pos_sistema.group(1)))
+    tp_manual = dict(re.findall(TOKEN, pos_manual.group(1)))
+    if tp_sistema != tp_manual:
+        difs = {k for k in set(tp_sistema) | set(tp_manual)
+                if tp_sistema.get(k) != tp_manual.get(k)}
+        raise SystemExit('paletas escuras do modo pos divergem em: ' + ', '.join(sorted(difs)))
+    pos_claro = dict(claro)
+    pos_claro.update(re.findall(TOKEN, pos_base.group(1)))
+    pos_escuro = dict(escuro)
+    pos_escuro.update(tp_sistema)
+    return {'claro': claro, 'escuro': escuro, 'pós claro': pos_claro, 'pós escuro': pos_escuro}
 
 
 def rgb(hexa):
@@ -147,7 +169,7 @@ def main():
         for f in falhas:
             print('  -', f)
         return 1
-    print(f'{len(PARES) * 2} pares conferidos nos dois temas, todos acima do mínimo.')
+    print(f'{len(PARES) * len(paletas)} pares conferidos nos {len(paletas)} temas, todos acima do mínimo.')
     return 0
 
 

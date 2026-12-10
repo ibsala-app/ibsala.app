@@ -44,11 +44,11 @@
        app.js de antes do #22 encontrou o index.html de depois e morreu em
        `$('btn-push')`. O numero acompanha o CACHE do sw.js, e scripts/versao.py
        reprova no CI se os quatro arquivos sairem de sincronia. -->
-  <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="style.css?v=70">
   <!-- sentry.js define o `sentryOnLoad` e precisa rodar antes do loader (defer
        preserva a ordem). `data-lazy="no"`: em modo lazy o SDK só baixava no
        primeiro erro, e o evento chegava sem nenhum breadcrumb do que veio antes -->
-  <script defer src="sentry.js?v=66"></script>
+  <script defer src="sentry.js?v=70"></script>
   <script defer src="https://js.sentry-cdn.com/3883535ebfb84453e132d81009942779.min.js" crossorigin="anonymous" data-lazy="no"></script>
   <!-- supabase-js self-hospedado (2.112.3). Vinha do cdn.jsdelivr.net, e rede que
        bloqueia o CDN matava o app.js na primeira linha que usa window.supabase:
@@ -64,10 +64,12 @@
            dinâmica e Faculdade agora) precisava de um acesso que não fosse só o
            Voltar de cada tela -->
       <button type="button" class="marca" data-vai="home" aria-label="Início do IBSALA">
-        <img src="icons/icon-192.png" alt="" width="30" height="30" decoding="async">
+        <img class="so-grad" src="icons/icon-192.png" alt="" width="30" height="30" decoding="async">
+        <img class="so-pos" src="icons/icon-pos-192.png" alt="" width="30" height="30" decoding="async">
         <span>
           <span class="marca-nome">IBSALA</span>
-          <span class="marca-sub">IBtech · salas em tempo real</span>
+          <span class="marca-sub"><span class="so-grad">IBtech · salas em tempo real</span><span
+              class="so-pos">IBtech · pós-graduação</span></span>
         </span>
       </button>
     </div>
@@ -93,10 +95,13 @@
   <main>
     <!-- HOME -->
     <section id="tela-home" class="tela ativa">
-      <p class="eyebrow">IBtech</p>
-      <h1 class="home-titulo" data-cabeca tabindex="-1">Salas do Ibmec BH, em tempo real</h1>
-      <p class="tagline">Veja onde é cada aula e quais salas estão livres agora, sem se perder
+      <p class="eyebrow">IBtech<span class="so-pos"> · Pós-graduação</span></p>
+      <h1 class="home-titulo" data-cabeca tabindex="-1"><span class="so-grad">Salas do Ibmec BH, em
+        tempo real</span><span class="so-pos">Aulas da pós do Ibmec BH</span></h1>
+      <p class="tagline so-grad">Veja onde é cada aula e quais salas estão livres agora, sem se perder
         na planilha.</p>
+      <p class="tagline so-pos">Veja a sala de cada aula da pós nos últimos 7 dias, sem abrir a
+        planilha da coordenação.</p>
 
       <!-- os botões nascem borrados e inertes porque o do meio muda de nome
            conforme a sessão ("Entrar" vira "Minhas aulas (fulano)"): sem isto o
@@ -107,11 +112,20 @@
              do arquivo da faculdade e sozinho não diz o que o botão faz -->
         <button class="btn-menu primario" data-vai="buscar">Planilha dinâmica
           <span class="btn-sub">(buscar agora)</span></button>
-        <button class="btn-menu" data-vai="agora">Faculdade agora</button>
+        <button class="btn-menu" data-vai="agora"><span class="so-grad">Faculdade agora</span><span class="so-pos">Pós-graduação: últimos 7 dias</span></button>
         <button id="btn-menu-entrar" class="btn-menu" data-vai="conta" data-intencao="entrar">Entrar</button>
         <button id="btn-menu-criar" class="btn-menu menor" data-vai="conta" data-intencao="criar">Criar conta</button>
         <!-- a fonte crua, pra quem quer conferir o que o app mostra -->
-        <a class="btn-menu btn-planilha" target="_blank" rel="noopener"
+        <a class="btn-menu btn-planilha so-pos" target="_blank" rel="noopener"
+           href="https://docs.google.com/spreadsheets/d/1FVjxFLKgUC2U8GX2X3vgOeoDPt1Kx0wvOZHDgQk8KXk/edit">
+          <svg class="ico-sheets" viewBox="0 0 20 26" aria-hidden="true">
+            <path d="M2 0h11l7 7v17a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z" fill="#fff"/>
+            <path d="M13 0l7 7h-5a2 2 0 0 1-2-2z" fill="#b7e1cd"/>
+            <path d="M4 11h12v10H4zm1.6 1.6v2.6h3.6v-2.6zm5.2 0v2.6h3.6v-2.6zm-5.2 4.2v2.6h3.6v-2.6zm5.2 0v2.6h3.6v-2.6z" fill="#188038" fill-rule="evenodd"/>
+          </svg>
+          <span>Planilha da pós (coordenação)
+            <span class="btn-sub">(abre no Google Planilhas) ↗</span></span></a>
+        <a class="btn-menu btn-planilha so-grad" target="_blank" rel="noopener"
            href="https://docs.google.com/spreadsheets/d/1-TyWurlvjDaiGwRmNFlq3OyK8ia4UP3fPpiSxyL2d3Y/edit">
           <svg class="ico-sheets" viewBox="0 0 20 26" aria-hidden="true">
             <path d="M2 0h11l7 7v17a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z" fill="#fff"/>
@@ -131,9 +145,21 @@
     <!-- FACULDADE AGORA -->
     <section id="tela-agora" class="tela">
       <button class="voltar" data-vai="home">← Voltar</button>
-      <h1 class="tela-titulo" data-cabeca tabindex="-1">Faculdade agora</h1>
+      <h1 class="tela-titulo" data-cabeca tabindex="-1"><span class="so-grad">Faculdade agora</span><span
+          class="so-pos">Pós-graduação</span></h1>
 
-      <div class="colunas colunas-agora">
+      <!-- Modo pós (switch do rodapé): a planilha da coordenação da pós, um grupo
+           por dia, os últimos 7 dias. Sem horário na fonte, nada daqui entra na
+           conta de salas livres. -->
+      <div id="pos-semana" class="so-pos">
+        <p class="tagline">Aulas da pós nos últimos 7 dias, pela planilha da coordenação. A
+          planilha não tem horário, então cada dia mostra o que estava escrito nela.</p>
+        <div id="pos-semana-dias"></div>
+        <p id="pos-semana-vazia" class="vazio" hidden>A planilha da pós não tem aula registrada
+          nos últimos 7 dias.</p>
+      </div>
+
+      <div class="colunas colunas-agora so-grad">
         <div class="coluna">
           <h2 class="secao">Salas livres</h2>
           <div class="painel-cabeca">
@@ -463,6 +489,14 @@
   </main>
 
   <footer class="rodape">
+    <!-- Graduação/Pós: troca a cor do app e o que a tela "Faculdade agora"
+         mostra. Fica salvo no aparelho, igual ao tema. -->
+    <button id="modo-switch" class="modo-switch" type="button" role="switch"
+            aria-checked="false" aria-label="Modo pós-graduação">
+      <span class="rot-grad">Graduação</span>
+      <span class="trilho" aria-hidden="true"></span>
+      <span class="rot-pos">Pós</span>
+    </button>
     <p>© 2026 Joshua Azze &amp; IBtech · Todos os direitos reservados.</p>
   </footer>
 
@@ -472,6 +506,6 @@
   </noscript>
 
   <div id="toast" role="status"></div>
-  <script type="module" src="app.js?v=66"></script>
+  <script type="module" src="app.js?v=70"></script>
 </body>
 </html>
