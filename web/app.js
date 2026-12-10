@@ -1,7 +1,7 @@
 // `?v=` no import também: a query do `<script>` não é herdada pelo import
 // estático, e config.js carrega a chave VAPID. O número acompanha o CACHE do
 // sw.js e é verificado por scripts/versao.py.
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC_KEY } from './config.js?v=66'
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC_KEY } from './config.js?v=67'
 
 // ── Sentry ───────────────────────────────────────────────────────────────────
 // O init mora em sentry.js. Aqui ficam os três jeitos de o app falar com ele.
@@ -231,6 +231,25 @@ function temaGuardado() {
 // antes do primeiro quadro, senão a tela pisca no tema errado
 aplicarTema(temaGuardado())
 
+// Graduação ou pós (switch do rodapé). Mesmo esquema do tema: atributo no <html>,
+// salvo no aparelho, aplicado antes do primeiro quadro. Quem pinta de vermelho
+// é o CSS (`:root[data-modo="pos"]`); aqui só se escolhe.
+const MODO_CHAVE = 'ibsala:modo'
+function aplicarModo(qual) {
+  const modo = qual === 'pos' ? 'pos' : 'grad'
+  if (modo === 'pos') document.documentElement.setAttribute('data-modo', 'pos')
+  else document.documentElement.removeAttribute('data-modo')
+  try {
+    if (modo === 'pos') localStorage.setItem(MODO_CHAVE, 'pos')
+    else localStorage.removeItem(MODO_CHAVE)
+  } catch { /* navegação privada: vale só nesta aba */ }
+  return modo
+}
+function modoGuardado() {
+  try { return localStorage.getItem(MODO_CHAVE) === 'pos' ? 'pos' : 'grad' } catch { return 'grad' }
+}
+let modo = aplicarModo(modoGuardado())
+
 // ── UI helpers ───────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id)
 
@@ -362,9 +381,18 @@ let cfg = {}
 let totalAlunos = null
 let pronto = null
 let mapaCarregado = false
-// linhas da pós-graduação do DIA DE HOJE. Vem vazio quando a planilha da pós
-// está desatualizada: o servidor só manda o lote cuja data bate com hoje.
+// Pós-graduação. O servidor manda os últimos 7 dias da planilha (0030), o dia
+// mais recente primeiro. `posHoje` é só o dia mais recente, que é o que a tela da
+// graduação mostra; `posSemana` é tudo, para o modo pós.
+let posSemana = []
 let posHoje = []
+let posRecebida = false     // antes da primeira resposta, "vazia" seria chute
+function guardarPos(linhas) {
+  posRecebida = true
+  posSemana = linhas ?? []
+  const ultimo = posSemana[0]?.data_fonte
+  posHoje = posSemana.filter((r) => r.data_fonte === ultimo)
+}
 
 // ── Rede ─────────────────────────────────────────────────────────────────────
 // Rede de celular pendura requisição sem avisar, e sem teto de tempo a tela
@@ -646,8 +674,15 @@ async function carregarAgora({ ghost = false } = {}) {
   const diaUtil = agoraBRT().getDay() >= 1 && agoraBRT().getDay() <= 5
   if (!mapaNovo.length && diaUtil && slotAtual()) {
     // é o sintoma da captura parada (11/08: madrugada inteira sem mapa)
-    reportar(null, { msg: 'mapa de hoje vazio em horário de aula', nivel: 'warning', chave: 'mapa-vazio' })
+    // A pós é outra planilha e não depende deste mapa: em 10/12/2026 a da
+    // graduação zerou no fim do semestre, este retorno saía antes de guardar a
+    // pós, e a coordenadora viu a pós sumir do app com 8 aulas capturadas.
+    if (!est.igual) {
+      salas = est.salas
+      guardarPos(est.pos)
+    }
     falhaNoMapa({ vazio: true })
+    pintarPos()
     return false
   }
 
@@ -658,7 +693,7 @@ async function carregarAgora({ ghost = false } = {}) {
   marcaEstado = est.marca      // só agora: este estado está na memória e na tela
   if (!est.igual) {
     salas = est.salas
-    posHoje = est.pos ?? []
+    guardarPos(est.pos)
   }
   // lista vazia aqui é falha da parte tolerada, não config apagada: sobrescrever
   // `cfg` com {} desligaria a trava do site sem ninguém ter mandado
@@ -1038,6 +1073,21 @@ function falhaNoMapa({ vazio = false } = {}) {
   toast(vazio ? 'O mapa de hoje ainda não chegou.' : 'Não deu pra carregar o mapa de hoje.')
 }
 
+// switch Graduação/Pós do rodapé. `?.`: index.html velho em cache sem o botão
+// não pode derrubar o resto do arquivo (ver o gotcha do listener sem guarda)
+{
+  const sw = $('modo-switch')
+  if (sw) {
+    sw.setAttribute('aria-checked', String(modo === 'pos'))
+    sw.addEventListener('click', () => {
+      modo = aplicarModo(modo === 'pos' ? 'grad' : 'pos')
+      sw.setAttribute('aria-checked', String(modo === 'pos'))
+      pintarPos()
+      toast(modo === 'pos' ? 'Modo pós-graduação.' : 'Modo graduação.')
+    })
+  }
+}
+
 // escolha de tela, então mora no aparelho, igual ao tema
 for (const b of $('filtro-livres')?.children ?? []) {
   b.addEventListener('click', () => {
@@ -1185,7 +1235,7 @@ async function buscar(termo, tela) {
   // matéria pessoal sem isso não vira aviso nenhum
   const daPos = tela.adicionar
     ? []
-    : posHoje.filter((r) => [r.disciplina, r.professor, r.curso, r.sala, nomeSala(r.sala)]
+    : (modo === 'pos' ? posSemana : posHoje).filter((r) => [r.disciplina, r.professor, r.curso, r.sala, nomeSala(r.sala)]
         .some((v) => semAcentoJs(v).includes(semAcentoJs(termo))))
 
   const cards = [
@@ -1236,6 +1286,45 @@ function pintarPos() {
       : 'Pós-graduação hoje'
   }
   $('board-pos').replaceChildren(...posHoje.map(cardPos))
+  pintarPosSemana()
+}
+
+// "seg., 08/12" a partir de "2026-12-08", sem passar por fuso: a data é a
+// escrita na planilha, não um instante
+function rotuloDia(iso) {
+  const [a, m, d] = String(iso).split('-').map(Number)
+  if (!a || !m || !d) return String(iso ?? '')
+  const semana = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'][new Date(Date.UTC(a, m - 1, d)).getUTCDay()]
+  const rotulo = `${semana}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+  return iso === hojeISO() ? `Hoje, ${rotulo}` : rotulo
+}
+
+function pintarPosSemana() {
+  const dias = $('pos-semana-dias')
+  if (!dias) return
+  const grupos = new Map()
+  for (const r of posSemana) {
+    if (!grupos.has(r.data_fonte)) grupos.set(r.data_fonte, [])
+    grupos.get(r.data_fonte).push(r)
+  }
+  const blocos = []
+  for (const [data, linhas] of grupos) {
+    const h = document.createElement('h2')
+    h.className = 'pos-dia'
+    h.textContent = rotuloDia(data)
+    const n = document.createElement('span')
+    n.className = 'pill'
+    n.textContent = `${linhas.length} ${linhas.length === 1 ? 'aula' : 'aulas'}`
+    h.append(n)
+    const ol = document.createElement('ol')
+    ol.className = 'board'
+    // dentro do grupo o dia já está no título: o cartão não repete a data
+    ol.replaceChildren(...linhas.map((r) => cardPos({ ...r, data_fonte: null })))
+    blocos.push(h, ol)
+  }
+  dias.replaceChildren(...blocos)
+  const vazia = $('pos-semana-vazia')
+  if (vazia) vazia.hidden = posSemana.length > 0 || !posRecebida
 }
 
 // vermelho E etiqueta: cor sozinha não chega em leitor de tela, não chega em

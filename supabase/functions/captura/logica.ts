@@ -134,3 +134,22 @@ export function parsear(textoCsv: string, hoje = hojeISO()): any[] {
   }
   return linhas
 }
+
+/**
+ * Quantas linhas do CSV têm cara de aula: três células ou mais com texto, fora
+ * do cabeçalho "Turma,Disciplina,...". Separa as duas razões de o parser
+ * devolver zero aula: planilha zerada (fim de semestre: em 09/12/2026 ficaram só
+ * os títulos de seção, os cabeçalhos e um recado de uma célula, nenhuma linha
+ * com três células) e parser que parou de reconhecer a planilha (centenas de
+ * linhas cheias e nenhuma aula). Só o segundo caso é defeito. A IBSALA-1R mandou
+ * 131 avisos em um dia por confundir os dois.
+ */
+export function linhasComCaraDeAula(csv: string): number {
+  return csv.split(/\r?\n/).filter((l) => {
+    if (/^\s*turma\s*,/i.test(l)) return false
+    return l.split(',').filter((c) => /[\p{L}\p{N}]/u.test(c)).length >= 3
+  }).length
+}
+
+/** Acima disto, planilha sem aula reconhecida é o parser falhando. */
+export const LINHAS_DE_PLANILHA_CHEIA = 5

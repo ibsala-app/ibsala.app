@@ -11,7 +11,7 @@
 
 import { assertEquals } from 'jsr:@std/assert@1'
 import { carregarRepertorio } from '../_shared/repertorio.ts'
-import { anotarCanonicas, parsear } from './logica.ts'
+import { anotarCanonicas, linhasComCaraDeAula, parsear, LINHAS_DE_PLANILHA_CHEIA } from './logica.ts'
 
 // import de JSON não pede permissão de leitura, então o teste roda com
 // `deno test` seco, sem flag nenhuma no CI. O CSV vai dentro do golden, e o
@@ -110,4 +110,21 @@ Deno.test('barra com dois lados conhecidos não ocupa nenhum dos dois', () => {
   assertEquals(payload().multiplas['302/303'], ['302', '303'])
   const l = payload().linhas_detalhe.find((x: any) => x.sala === '302/303')
   assertEquals(l.sala_canon, null)
+})
+
+Deno.test('planilha zerada do fim de semestre não conta como parser quebrado', () => {
+  // a planilha real de 09/12/2026, só com título, dia e cabeçalho
+  const zerada = ',,,,,,,\n,,MAPA DE SALAS,,,,,\n,,CURSOS DE GRADUAÇÃO,,, ,,\n,,  ,,,,,\n' +
+    '      ,,,,,,,\nGRADUAÇÃO - SÁBADO    ,,,,,,,\n' +
+    'Turma,Disciplina,Professor,Horários,Horarios,Dia,DATA,\n' + ',,,,,,,\n'.repeat(200) +
+    'GRADUAÇÃO - NOITE    ,,,,,,,\nTurma,Disciplina,Professor,Horários,Salas,Dia,DATA,\n' +
+    ',,,,,,,Convidados externos: Fulano e Beltrana.\n'
+  assertEquals(parsear(zerada).length, 0)
+  assertEquals(linhasComCaraDeAula(zerada), 0)
+  assertEquals(linhasComCaraDeAula(zerada) > LINHAS_DE_PLANILHA_CHEIA, false)
+})
+
+Deno.test('planilha com texto que o parser não leu continua suspeita', () => {
+  const estranha = 'Cabecalho,Novo\n' + 'ABC123,Calculo I,Fulano,07:20\n'.repeat(40)
+  assertEquals(linhasComCaraDeAula(estranha) > LINHAS_DE_PLANILHA_CHEIA, true)
 })

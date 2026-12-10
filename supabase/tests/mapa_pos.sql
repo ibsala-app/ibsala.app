@@ -1,4 +1,4 @@
--- Testes da pós (0019, 0024): isolamento entre as duas fontes, troca de lote e
+-- Testes da pós (0019, 0024, 0030): isolamento entre as duas fontes, troca de lote e
 -- a data que rotula sem esconder. Banco novo, tudo dentro de uma transação que
 -- termina em rollback.
 --
@@ -136,9 +136,49 @@ select public.substituir_lote_pos(
   (now() at time zone 'America/Sao_Paulo')::date,
   '44444444-4444-4444-4444-444444444444');
 
+-- desde a 0030 a pós guarda a semana: um lote por dia da fonte
 select testes.ok(
-  jsonb_array_length(public.estado_publico() -> 'pos') = 1,
-  'lote de hoje substitui o velho no estado público');
+  jsonb_array_length(public.estado_publico() -> 'pos') = 2,
+  'lote de hoje entra ao lado do de anteontem (semana guardada)');
+select testes.ok(
+  (public.estado_publico() -> 'pos' -> 0 ->> 'disciplina') = 'De hoje',
+  'o dia mais recente vem primeiro');
+
+select public.substituir_lote_pos(
+  jsonb_build_array(jsonb_build_object('sala_raw','Remoto','curso','LLM',
+    'disciplina','De hoje, revisado','professor','Pedro','modalidade','remoto')),
+  (now() at time zone 'America/Sao_Paulo')::date,
+  '47474747-4747-4747-4747-474747474747');
+select testes.ok(
+  (select count(*) from public.mapa_pos
+    where data_fonte = (now() at time zone 'America/Sao_Paulo')::date) = 1
+  and (select disciplina from public.mapa_pos
+    where data_fonte = (now() at time zone 'America/Sao_Paulo')::date) = 'De hoje, revisado',
+  'captura do mesmo dia substitui o lote daquele dia');
+select testes.ok(
+  (select count(*) from public.mapa_pos) = 2,
+  'e não encosta no lote de outro dia');
+
+insert into public.mapa_pos (data_fonte, batch_id, disciplina)
+values ((now() at time zone 'America/Sao_Paulo')::date - 7,
+        '48484848-4848-4848-4848-484848484848', 'De oito dias atrás');
+select public.substituir_lote_pos(
+  jsonb_build_array(jsonb_build_object('sala_raw','Remoto','curso','LLM',
+    'disciplina','De hoje','professor','Pedro','modalidade','remoto')),
+  (now() at time zone 'America/Sao_Paulo')::date,
+  '44444444-4444-4444-4444-444444444444');
+select testes.ok(
+  not exists (select 1 from public.mapa_pos where disciplina = 'De oito dias atrás'),
+  'lote com mais de 7 dias sai na captura seguinte');
+
+select public.substituir_lote_pos(
+  jsonb_build_array(jsonb_build_object('sala_raw','Remoto','curso','LLM',
+    'disciplina','Planilha parada','professor','Pedro','modalidade','remoto')),
+  (now() at time zone 'America/Sao_Paulo')::date - 20,
+  '49494949-4949-4949-4949-494949494949');
+select testes.ok(
+  exists (select 1 from public.mapa_pos where disciplina = 'Planilha parada'),
+  'planilha parada numa data velha não apaga o próprio lote (0024 segue valendo)');
 
 -- ---------------------------------------------------------------------------
 -- 4. a pós não mexe em sala livre
