@@ -1,7 +1,7 @@
 // `?v=` no import também: a query do `<script>` não é herdada pelo import
 // estático, e config.js carrega a chave VAPID. O número acompanha o CACHE do
 // sw.js e é verificado por scripts/versao.py.
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC_KEY } from './config.js?v=68'
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC_KEY } from './config.js?v=69'
 
 // ── Sentry ───────────────────────────────────────────────────────────────────
 // O init mora em sentry.js. Aqui ficam os três jeitos de o app falar com ele.
@@ -673,7 +673,15 @@ async function carregarAgora({ ghost = false } = {}) {
   const mapaNovo = est.igual ? mapaHoje : est.mapa
   const diaUtil = agoraBRT().getDay() >= 1 && agoraBRT().getDay() <= 5
   if (!mapaNovo.length && diaUtil && slotAtual()) {
-    // é o sintoma da captura parada (11/08: madrugada inteira sem mapa)
+    // A captura marca a planilha zerada de propósito (fim de semestre, feriado,
+    // recesso): com a marca de hoje, a fonte está sem aula, não parada
+    const cap = est.config.find((r) => r.key === 'ultima_captura')?.value
+    const zerada = cap?.motivo === 'planilha vazia' && !!cap?.em &&
+      new Date(cap.em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) === hojeISO()
+    // sem a marca, é o sintoma da captura parada (11/08: madrugada inteira sem mapa)
+    if (!zerada) {
+      reportar(null, { msg: 'mapa de hoje vazio em horário de aula', nivel: 'warning', chave: 'mapa-vazio' })
+    }
     // A pós é outra planilha e não depende deste mapa: em 10/12/2026 a da
     // graduação zerou no fim do semestre, este retorno saía antes de guardar a
     // pós, e a coordenadora viu a pós sumir do app com 8 aulas capturadas.
@@ -681,7 +689,7 @@ async function carregarAgora({ ghost = false } = {}) {
       salas = est.salas
       guardarPos(est.pos)
     }
-    falhaNoMapa({ vazio: true })
+    falhaNoMapa({ vazio: true, zerada })
     pintarPos()
     return false
   }
@@ -1047,19 +1055,24 @@ function pintarAgora() {
   }
 }
 
-function falhaNoMapa({ vazio = false } = {}) {
+function falhaNoMapa({ vazio = false, zerada = false } = {}) {
   mapaCarregado = false
   marcaEstado = null                    // a próxima carga pede o mapa inteiro
   pintarRelogio()                       // data e turno não dependem do servidor
   $('agora-falha').hidden = false
-  $('agora-falha').firstChild.textContent = vazio
+  $('agora-falha').firstChild.textContent = zerada
+    ? 'A planilha da graduação está sem aula hoje (fim de semestre, feriado ou ' +
+      'recesso). A pós continua no switch do rodapé. '
+    : vazio
     ? 'O mapa de hoje ainda não chegou da planilha da faculdade. Ele é capturado ' +
       'às 5h e, das 7h em diante, de 20 em 20 minutos. '
     : 'Não deu pra carregar o mapa de hoje. Se você está na rede da faculdade, ' +
       'ela pode estar bloqueando o servidor do app: tenta pelo 4G ou 5G. '
   $('livres-num').classList.remove('ghost-num')
   $('livres-num').textContent = '–'
-  $('livres-rotulo').textContent = vazio
+  $('livres-rotulo').textContent = zerada
+    ? 'planilha da graduação sem aula hoje'
+    : vazio
     ? 'o mapa de hoje ainda não chegou'
     : 'não deu pra saber quais salas estão livres'
   $('pill-livres').textContent = 'sem mapa'
@@ -1070,7 +1083,7 @@ function falhaNoMapa({ vazio = false } = {}) {
   $('agora-vazio').hidden = true
   $('busca-sem-mapa').hidden = false
   if (perfil) pintarHoje()
-  toast(vazio ? 'O mapa de hoje ainda não chegou.' : 'Não deu pra carregar o mapa de hoje.')
+  if (!zerada) toast(vazio ? 'O mapa de hoje ainda não chegou.' : 'Não deu pra carregar o mapa de hoje.')
 }
 
 // switch Graduação/Pós do rodapé. `?.`: index.html velho em cache sem o botão
@@ -1285,7 +1298,8 @@ function pintarPos() {
       ? `Pós-graduação · planilha de ${velha}`
       : 'Pós-graduação hoje'
   }
-  $('board-pos').replaceChildren(...posHoje.map(cardPos))
+  // o título já diz de que dia é a planilha: o cartão não repete
+  $('board-pos').replaceChildren(...posHoje.map((r) => cardPos({ ...r, data_fonte: null })))
   pintarPosSemana()
 }
 

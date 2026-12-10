@@ -209,6 +209,11 @@ servir('captura', async (req) => {
     if (!corpo.dry && comAula > LINHAS_DE_PLANILHA_CHEIA && await vazioSuspeito()) {
       avisar('captura: planilha sem aula em dia letivo', 'warning',
         { bytes: texto.length, linhas_com_aula: comAula })
+    } else if (!corpo.dry && comAula === 0) {
+      // zerada de verdade: a marca de frescor diz isso, e o app troca "o mapa
+      // ainda não chegou" (falso, e com warning no Sentry a cada visita) por
+      // "a planilha está sem aula hoje"
+      await marcarFrescor({ em: new Date().toISOString(), linhas: 0, motivo: 'planilha vazia' })
     }
     return Response.json({ linhas: 0, motivo: 'planilha vazia' })
   }
