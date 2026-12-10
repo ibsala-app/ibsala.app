@@ -1,5 +1,5 @@
 // ibsala v5 — service worker: casca offline + web push
-const CACHE = 'ibsala-v5-67'
+const CACHE = 'ibsala-v5-68'
 // O `?v=` do index.html entra no precache: `caches.match` compara a URL inteira,
 // query junto, então guardar `/app.js` cru deixaria o pedido real (`/app.js?v=20`)
 // sem reserva offline. Um número só, tirado do próprio CACHE, pra não existir
@@ -9,7 +9,7 @@ const SHELL = ['/', `/style.css?v=${V}`, `/app.js?v=${V}`, `/config.js?v=${V}`, 
   '/manifest.json', '/privacidade.html', '/termos.html',
   '/vendor/supabase-2.112.3.min.js',
   '/fonts/inter-latin.woff2', '/fonts/inter-latin-ext.woff2',
-  '/icons/icon-192.png', '/icons/icon-512.png', '/favicon.svg']
+  '/icons/icon-192.png', '/icons/icon-pos-192.png', '/icons/icon-512.png', '/favicon.svg']
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
