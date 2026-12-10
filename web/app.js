@@ -1,7 +1,7 @@
 // `?v=` no import também: a query do `<script>` não é herdada pelo import
 // estático, e config.js carrega a chave VAPID. O número acompanha o CACHE do
 // sw.js e é verificado por scripts/versao.py.
-import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC_KEY } from './config.js?v=69'
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC_KEY } from './config.js?v=70'
 
 // ── Sentry ───────────────────────────────────────────────────────────────────
 // O init mora em sentry.js. Aqui ficam os três jeitos de o app falar com ele.
@@ -814,7 +814,7 @@ function rotuloSala(nome) {
 function attrCurso(nome) {
   const c = cursoDaSala(nome)
   const t = rotuloSala(nome)
-  return (c ? ` data-curso="${c}"` : '') + (t ? ` title="${esc(t)}"` : '')
+  return (c ? ` data-curso="${esc(c)}"` : '') + (t ? ` title="${esc(t)}"` : '')
 }
 
 // O que entra na lista de livres: sala de aula e sala de estudo. `so_aula` é
